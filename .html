@@ -1,0 +1,78 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+    <meta charset="UTF-8">
+    <title>Potatfuscator V61 | Custom Bytecode</title>
+    <style>
+        body { background:#050505; color:#fff; font-family:'Consolas', monospace; display:flex; flex-direction:column; align-items:center; padding:30px; }
+        .container { width: 95%; max-width: 850px; border: 1px solid #333; padding: 20px; background:#080808; border-radius: 8px; }
+        h2 { border-left: 5px solid #fff; padding-left: 15px; text-transform:uppercase; letter-spacing:2px; }
+        textarea { width:100%; height:200px; background:#000; color:#fff !important; border:1px solid #444; padding:15px; font-size:12px; outline:none; border-radius: 4px; box-sizing: border-box; }
+        button { width:100%; padding:20px; background:#ffffff; color:#000; border:none; cursor:pointer; font-weight:900; text-transform:uppercase; border-radius: 4px; margin-top:10px; }
+        button:hover { background:#ccc; }
+        .label { margin: 15px 0 5px 0; font-size: 0.7em; color: #666; text-transform: uppercase; }
+        #o { color: #ffffff !important; background: #0a0a0a; height: 180px; word-break: break-all; }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <h2>Potatfuscator V61</h2>
+        <div class="label">Source Code</div>
+        <textarea id="i" placeholder='print("Custom Bytecode Test")&#10;x = 50&#10;warn(x)'></textarea>
+        <button id="run">Generate Custom VM</button>
+        <div class="label">One-Line Polymorphic Output</div>
+        <textarea id="o" readonly></textarea>
+    </div>
+
+    <script>
+        document.getElementById('run').onclick = function() {
+            const input = document.getElementById('i').value;
+            const output = document.getElementById('o');
+            if (!input.trim()) return;
+
+            try {
+                const lines = input.split('\n').filter(l => l.trim() !== "" && !l.trim().startsWith('--'));
+                let constants = [];
+                let bytecode = [];
+                
+                // 1. Генерируем уникальные ID для опкодов на лету
+                const key = Math.floor(Math.random() * 150) + 50;
+                const OP_GET = Math.floor(Math.random() * 255);
+                const OP_LOAD = Math.floor(Math.random() * 255);
+                const OP_CALL = Math.floor(Math.random() * 255);
+                const OP_SET = Math.floor(Math.random() * 255);
+
+                const addConst = (s) => {
+                    let idx = constants.indexOf(s);
+                    if (idx === -1) { constants.push(s); idx = constants.length - 1; }
+                    return idx;
+                };
+
+                lines.forEach(line => {
+                    let mCall = line.match(/([a-zA-Z0-9_]+)\s*\((["'])(.*?)\2\)/);
+                    let mVarCall = line.match(/([a-zA-Z0-9_]+)\s*\(([a-zA-Z0-9_]+)\)/);
+                    let mAssign = line.match(/([a-zA-Z0-9_]+)\s*=\s*(.+)/);
+
+                    if (mCall) {
+                        bytecode.push(OP_GET ^ key, addConst(mCall[1]) ^ key, OP_LOAD ^ key, addConst(mCall[3]) ^ key, OP_CALL ^ key, 0 ^ key);
+                    } else if (mVarCall) {
+                        bytecode.push(OP_GET ^ key, addConst(mVarCall[1]) ^ key, OP_GET ^ key, addConst(mVarCall[2]) ^ key, OP_CALL ^ key, 0 ^ key);
+                    } else if (mAssign) {
+                        let val = mAssign[2].trim().replace(/['"]/g, '');
+                        bytecode.push(OP_LOAD ^ key, addConst(isNaN(val) ? val : parseFloat(val)) ^ key, OP_SET ^ key, addConst(mAssign[1].trim()) ^ key);
+                    }
+                });
+
+                let sum = 0; bytecode.forEach(b => sum += b);
+                const encConsts = constants.map(c => {${String(c).split('').map(char => char.charCodeAt(0) ^ key).join(',')}}).join(',');
+[27.03.2026 15:02] картофаньчик: // 2. Внедряем динамические значения опкодов прямо в код VM
+                const resLua = local e=(getgenv or function()return _G end)()local function v(...)local d={...}local c,i,r=d[1],d[2],d[3]local b=(bit32 and bit32.bxor or function(n,m)return n^m end)local k,bc,chk,s=${key},{${bytecode.join(",")}},${sum},0 for j=1,#bc do s=s+bc[j] end if s~=chk then return end local K={}for _,t in pairs({${encConsts}})do local st=""for _,v in pairs(t)do st=st..c(b(v,k))end i(K,tonumber(st)or st)end local stk,vars,p={},{},1 while p<=#bc do local op,dt=b(bc[p],k),b(bc[p+1],k)if op==${OP_GET} then i(stk,e[K[dt+1]] or vars[K[dt+1]] or _G[K[dt+1]])elseif op==${OP_LOAD} then i(stk,K[dt+1])elseif op==${OP_SET} then vars[K[dt+1]]=r(stk)elseif op==${OP_CALL} then local a,f=r(stk),r(stk)if type(f)=="function" then f(a)end end p=p+2 end end v(string.char,table.insert,table.remove).trim();
+                
+                output.value = resLua;
+            } catch (e) {
+                output.value = "ERROR: " + e.message;
+            }
+        };
+    </script>
+</body>
+</html>
